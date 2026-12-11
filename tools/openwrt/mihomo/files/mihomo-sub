@@ -1,0 +1,64 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Download a Clash YAML subscription and install it as /etc/mihomo/config.yaml.
+#   mihomo-sub https://example.com/sub?token=...
+#
+# Only Clash/Mihomo YAML subscriptions are accepted. A v2ray style base64 link
+# list has to be converted by the subscription provider (or a converter); this
+# firmware has no converter and no room for one.
+set -u
+
+URL=${1:-}
+[ -n "$URL" ] || { echo "usage: mihomo-sub <clash-yaml-url>" >&2; exit 1; }
+
+TMP=/tmp/mihomo-sub.$$
+CONF=/etc/mihomo/config.yaml
+trap 'rm -f "$TMP" "$TMP.test"' EXIT
+
+fetch() {
+	if command -v uclient-fetch >/dev/null 2>&1; then
+		uclient-fetch -q -O "$TMP" "$URL"
+	elif command -v curl >/dev/null 2>&1; then
+		curl -fsSL --connect-timeout 15 -o "$TMP" "$URL"
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q -T 20 -O "$TMP" "$URL"
+	else
+		echo "no download tool (uclient-fetch/curl/wget)" >&2
+		return 1
+	fi
+}
+
+fetch || { echo "DOWNLOAD_FAILED" >&2; exit 1; }
+[ -s "$TMP" ] || { echo "EMPTY_DOWNLOAD" >&2; exit 1; }
+
+if ! grep -qE '^(proxies|proxy-providers|proxy-groups):' "$TMP"; then
+	echo "NOT_A_CLASH_YAML: this is probably a base64 v2ray subscription." >&2
+	echo "Ask the provider for a Clash/Mihomo YAML link, or convert it first." >&2
+	exit 1
+fi
+
+if grep -qE 'GEOSITE|GEOIP' "$TMP"; then
+	echo "WARNING: the subscription uses GEOSITE/GEOIP rules but this image ships" >&2
+	echo "         no geo database (about 7 MB free on /plugins). mihomo will try to" >&2
+	echo "         download it on start; if that fails the service will not run." >&2
+fi
+
+mkdir -p /tmp/mihomo-test
+if ! /usr/bin/mihomo -t -d /tmp/mihomo-test -f "$TMP" >"$TMP.test" 2>&1; then
+	echo "CONFIG_TEST_FAILED:" >&2
+	tail -n 20 "$TMP.test" >&2
+	exit 1
+fi
+rm -rf /tmp/mihomo-test
+
+[ -f "$CONF" ] && cp -f "$CONF" "$CONF.bak"
+cat "$TMP" > "$CONF"
+sync
+/etc/init.d/mihomo restart >/dev/null 2>&1 || true
+sleep 2
+if pgrep -f '/usr/bin/mihomo' >/dev/null 2>&1; then
+	echo "SUBSCRIBED_AND_RUNNING"
+else
+	echo "SUBSCRIBED_BUT_NOT_RUNNING: check logread -e mihomo" >&2
+	exit 1
+fi

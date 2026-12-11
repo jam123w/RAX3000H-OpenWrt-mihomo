@@ -76,6 +76,8 @@ def install_target(checkout, lock=None):
             subprocess.run(['git', 'apply', str(patch)], cwd=checkout, check=True)
     shutil.copytree(source / "target", checkout / "target/linux/rax3000h", dirs_exist_ok=True)
     shutil.copytree(source / "wifi-scan", checkout / "package/rax-wifi-scan", dirs_exist_ok=True)
+    # mihomo core: a binary package built from the pinned upstream release.
+    shutil.copytree(source / "mihomo", checkout / "package/mihomo", dirs_exist_ok=True)
     for package, directory in (("firewall", "network/config/firewall"),):
         shutil.copytree(source / 'patches' / package,
                         checkout / 'package' / directory / 'patches', dirs_exist_ok=True)

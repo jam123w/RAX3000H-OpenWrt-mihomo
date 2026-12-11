@@ -18,7 +18,7 @@ chmod 755 "$store"
 
 # Publish each initial directory by rename only after its contents are ready.
 # Keep uci-defaults deletions too, so RAM boots do not reapply first-boot defaults.
-for name in config dropbear uci-defaults crontabs; do
+for name in config dropbear uci-defaults crontabs mihomo; do
 	if [ ! -d "$store/$name" ]; then
 		mkdir -p "$store/.$name.new"
 		[ ! -d "/etc/$name" ] || cp -a "/etc/$name/." "$store/.$name.new/"

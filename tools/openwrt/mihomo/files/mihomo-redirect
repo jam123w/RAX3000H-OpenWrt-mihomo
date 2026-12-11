@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Switch the LAN transparent proxy on or off.
+#   mihomo-redirect on    forward all LAN TCP through mihomo + hijack DNS
+#   mihomo-redirect off   restore a plain router
+#   mihomo-redirect status
+set -u
+
+IPT=/usr/sbin/iptables
+FLAG=/etc/mihomo/redirect.enabled
+INCLUDE=/usr/share/mihomo/firewall.sh
+
+cleanup() {
+	[ -x "$IPT" ] || return 0
+	"$IPT" -t nat -D PREROUTING -p tcp -j MIHOMO 2>/dev/null || true
+	"$IPT" -t nat -D PREROUTING -p udp --dport 53 -j REDIRECT --to-ports 1053 2>/dev/null || true
+	"$IPT" -t nat -F MIHOMO 2>/dev/null || true
+	"$IPT" -t nat -X MIHOMO 2>/dev/null || true
+	return 0
+}
+
+case "${1:-status}" in
+on)
+	[ -f /etc/mihomo/config.yaml ] || { echo "missing /etc/mihomo/config.yaml" >&2; exit 1; }
+	touch "$FLAG"
+	uci -q set firewall.mihomo=include
+	uci -q set firewall.mihomo.type='script'
+	uci -q set firewall.mihomo.path="$INCLUDE"
+	uci -q set firewall.mihomo.enabled='1'
+	uci -q set firewall.mihomo.reload='1'
+	uci -q commit firewall || true
+	/etc/init.d/firewall reload >/dev/null 2>&1 || true
+	echo "TRANSPARENT_ON"
+	;;
+off)
+	rm -f "$FLAG"
+	uci -q delete firewall.mihomo || true
+	uci -q commit firewall || true
+	/etc/init.d/firewall reload >/dev/null 2>&1 || true
+	cleanup
+	echo "TRANSPARENT_OFF"
+	;;
+status)
+	if [ -f "$FLAG" ]; then echo "TRANSPARENT_ON"; else echo "TRANSPARENT_OFF"; fi
+	;;
+*)
+	echo "usage: mihomo-redirect on|off|status" >&2
+	exit 1
+	;;
+esac

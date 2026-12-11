@@ -46,9 +46,18 @@ def main():
         if (root / 'overlay').exists():
             shutil.rmtree(root / 'overlay')
         (root / 'etc/rc.d/S96rax-boot').symlink_to('../init.d/rax-boot')
+        # mihomo ships its own init script; rc.d links are created here because
+        # the image is assembled outside the package manager's postinst.
+        if (root / 'etc/init.d/mihomo').is_file():
+            link = root / 'etc/rc.d/S95mihomo'
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to('../init.d/mihomo')
         (root / 'usr/share/rax3000h/vendor-files.list').write_bytes((TOOLS / 'openwrt/vendor-files.list').read_bytes())
         (root / 'etc/board.json').write_text('{"model":{"id":"hsan,luofu","name":"RAX3000H"},"network":{}}\n')
-        run(build.host / 'mksquashfs4', root, squashfs, '-noappend', '-all-root', '-root-mode', '755', '-comp', 'xz', '-b', '131072', '-no-xattrs', '-processors', '2')
+        # -Xbcj arm: the ARM branch filter is worth several hundred KiB on the
+        # static Go proxy core, which dominates this image.
+        run(build.host / 'mksquashfs4', root, squashfs, '-noappend', '-all-root', '-root-mode', '755', '-comp', 'xz', '-Xbcj', 'arm', '-b', '131072', '-no-xattrs', '-processors', '2')
     image = build.output / 'openwrt-rootfs.ubi'
     wrap_ubi(build, squashfs, image)
     print(f'FIRMWARE={image} BYTES={image.stat().st_size}')
