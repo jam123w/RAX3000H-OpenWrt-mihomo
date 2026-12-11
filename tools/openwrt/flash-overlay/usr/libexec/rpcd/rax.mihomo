@@ -1,0 +1,76 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# ubus backend for the mihomo page. Runs as root through rpcd, like rax.firmware.
+. /usr/share/libubox/jshn.sh
+
+CONF_DIR=/etc/mihomo
+CONF=$CONF_DIR/config.yaml
+PROG=/usr/bin/mihomo
+
+running() {
+	pidof mihomo >/dev/null 2>&1 && echo 1 || echo 0
+}
+
+case "$1" in
+    list)
+        echo '{"status":{},"control":{"action":""},"redirect":{"state":""},"read":{},"write":{"text":""},"subscribe":{"url":""}}'
+        ;;
+    call)
+        json_load "$(cat)"
+        case "$2" in
+            status)
+                version=
+                [ -x "$PROG" ] && version=$("$PROG" -v 2>/dev/null | head -n 1)
+                json_init
+                json_add_boolean running "$(running)"
+                json_add_string version "$version"
+                json_add_string redirect "$([ -f "$CONF_DIR/redirect.enabled" ] && echo on || echo off)"
+                json_add_string path "$CONF"
+                json_add_boolean configured "$([ -s "$CONF" ] && echo 1 || echo 0)"
+                json_dump
+                ;;
+            control)
+                json_get_var action action
+                case "$action" in start|stop|restart) ;; *) exit 2 ;; esac
+                output=$(/etc/init.d/mihomo "$action" 2>&1); code=$?
+                json_init; json_add_int code "$code"; json_add_string output "$output"; json_dump
+                ;;
+            redirect)
+                json_get_var state state
+                case "$state" in on|off) ;; *) exit 2 ;; esac
+                output=$(/usr/sbin/mihomo-redirect "$state" 2>&1); code=$?
+                json_init; json_add_int code "$code"; json_add_string output "$output"; json_dump
+                ;;
+            read)
+                json_init
+                if [ -s "$CONF" ]; then
+                    json_add_string text "$(cat "$CONF")"
+                else
+                    json_add_string text ""
+                fi
+                json_dump
+                ;;
+            write)
+                json_get_var text text
+                [ -n "$text" ] || exit 2
+                # Never replace a working configuration with one that does not
+                # even parse: test the candidate file first.
+                printf '%s' "$text" > "$CONF.new" || exit 1
+                if "$PROG" -t -d "$CONF_DIR" -f "$CONF.new" > /tmp/mihomo-test.log 2>&1; then
+                    mv "$CONF.new" "$CONF"
+                    output=$(/etc/init.d/mihomo restart 2>&1); code=$?
+                else
+                    rm -f "$CONF.new"
+                    output=$(tail -n 20 /tmp/mihomo-test.log); code=1
+                fi
+                json_init; json_add_int code "$code"; json_add_string output "$output"; json_dump
+                ;;
+            subscribe)
+                json_get_var url url
+                [ -n "$url" ] || exit 2
+                output=$(/usr/sbin/mihomo-sub "$url" 2>&1); code=$?
+                json_init; json_add_int code "$code"; json_add_string output "$output"; json_dump
+                ;;
+        esac
+        ;;
+esac

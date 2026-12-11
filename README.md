@@ -13,7 +13,7 @@
 - IPv4 / IPv6 双栈、防火墙、端口转发
 - 配置持久化、恢复出厂设置
 - 网页刷写固件、A/B 启动槽管理
-- 内置 mihomo 代理核心（默认不开启，见 [docs/mihomo.md](docs/mihomo.md)）
+- 内置 mihomo 代理核心与网页配置页（默认不开启，见 [docs/mihomo.md](docs/mihomo.md)）
 
 ## 运行截图
 

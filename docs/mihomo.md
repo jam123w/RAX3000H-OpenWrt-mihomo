@@ -32,12 +32,21 @@ a 56 MB Go binary; there is no smaller official ARMv7 build.
 | `/usr/sbin/mihomo-sub` | download a Clash YAML subscription and install it |
 | `/usr/sbin/mihomo-redirect` | LAN transparent proxy on/off through a fw3 include |
 | `/usr/share/mihomo/firewall.sh` | the iptables rules the include runs |
+| LuCI page **网络 → mihomo 代理** | start/stop, subscription URL, config editor, transparent proxy switch |
+| `/usr/libexec/rpcd/rax.mihomo` | the ubus backend that page talks to |
 
 `/etc/mihomo` is added to the persistence list in `rax-config-mount`, so the
 whole directory lives on the plugins partition and survives reboot, firmware
 upgrade and factory configuration reset.
 
 ## Use it
+
+The usual path is the web page: **网络 → mihomo 代理**. It offers four things:
+service start/stop/restart with live status and version, a subscription URL box
+that downloads and applies a Clash YAML (`mihomo-sub` underneath, validated
+before it replaces anything), a plain textarea editor for
+`/etc/mihomo/config.yaml` (also validated first), and the transparent proxy
+switch. Everything it does is also available on the command line below.
 
 1. Edit or replace `/etc/mihomo/config.yaml`, then `/etc/init.d/mihomo restart`.
    Either paste a Clash YAML file over SSH, or let the router fetch it:

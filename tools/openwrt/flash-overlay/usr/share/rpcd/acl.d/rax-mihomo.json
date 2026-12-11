@@ -1,0 +1,7 @@
+{
+  "rax-mihomo": {
+    "description": "Configure the mihomo proxy core",
+    "read": { "ubus": { "rax.mihomo": ["status", "read"] } },
+    "write": { "ubus": { "rax.mihomo": ["control", "redirect", "write", "subscribe"] } }
+  }
+}
