@@ -26,7 +26,10 @@ def check_host_tools(env):
 
 
 def fetch_repository(directory, entry, env):
-    if directory.exists() and any(directory.iterdir()):
+    # Only a real checkout is skipped: a restored download cache can leave the
+    # directory populated (deps/openwrt/dl) without any .git, and git commands
+    # would then resolve against the enclosing project repository instead.
+    if (directory / '.git').exists() and any(directory.iterdir()):
         # Never reset a developer's checkout, including its local patches.
         require_revision(directory, entry['commit'])
         print(f'SKIP source present: {directory}', flush=True)
@@ -34,6 +37,8 @@ def fetch_repository(directory, entry, env):
     directory.mkdir(parents=True, exist_ok=True)
     subprocess.run(['git', 'init', str(directory)], env=env, check=True)
     subprocess.run(['git', '-C', str(directory), 'remote', 'add', 'origin', entry['url']],
+                   env=env, check=False)
+    subprocess.run(['git', '-C', str(directory), 'remote', 'set-url', 'origin', entry['url']],
                    env=env, check=True)
     subprocess.run(['git', '-C', str(directory), 'fetch', '--depth', '1', 'origin', entry['commit']],
                    env=env, check=True)

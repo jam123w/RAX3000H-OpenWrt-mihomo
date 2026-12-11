@@ -24,6 +24,12 @@ def patch_paths(section):
 
 
 def require_revision(directory, expected):
+    directory = Path(directory)
+    if not (directory / ".git").exists():
+        # Without this guard git would walk up and report the enclosing project
+        # repository's HEAD, which hides an unprepared source tree.
+        raise ValueError(f"Source version mismatch: {directory}: not a git checkout, "
+                         f"expected {expected}")
     actual = subprocess.check_output(
         ["git", "-C", str(directory), "rev-parse", "HEAD"], text=True,
     ).strip()
